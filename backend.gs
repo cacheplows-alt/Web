@@ -1,28 +1,23 @@
 /**
  * Google Apps Script to handle quote submissions from Cache Cow Snow Plows.
- * 
+ *
  * INSTRUCTIONS:
  * 1. Open your Google Sheet.
  * 2. Go to Extensions > Apps Script.
- * 3. Paste this code into Code.gs.
- * 4. Click Deploy > New Deployment.
- * 5. Select type: "Web app".
- * 6. Set "Execute as" to "Me".
- * 7. Set "Who has access" to "Anyone".
- * 8. Click Deploy and copy the Web App URL.
- * 9. Paste the URL into formatting logic in quote.html (line 88).
+ * 3. Paste this code into Code.gs, replacing everything.
+ * 4. Click Deploy > Manage Deployments > edit existing > New Version > Deploy.
  */
 
 function doPost(e) {
-  const lock = LockService.getScriptLock();
+  var lock = LockService.getScriptLock();
   lock.tryLock(10000);
 
   try {
-    const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
     // Parse the JSON data sent from the frontend
-    const data = JSON.parse(e.postData.contents);
-    
+    var data = JSON.parse(e.postData.contents);
+
     // Create headers if the sheet is empty
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(["Timestamp", "Name", "Phone", "Email", "Address", "Service Type", "Size", "Details"]);
@@ -41,31 +36,27 @@ function doPost(e) {
     ]);
 
     // Send Email Notification
-    const recipient = Session.getActiveUser().getEmail(); // Sends to the owner of the script
-    const subject = "NEW SNOW PLOW QUOTE: " + data.name;
-    const body = `
-      New Quote Request Received:
-      
-      Name: ${data.name}
-      Phone: ${data.phone}
-      Email: ${data.email}
-      Address: ${data.address}
-      Service: ${data.serviceType}
-      Size: ${data.size}
-      Details: ${data.details}
-      
-      Timestamp: ${new Date().toString()}
-    `;
-    
+    var recipient = Session.getActiveUser().getEmail();
+    var subject = "NEW SNOW PLOW QUOTE: " + data.name;
+    var body = "New Quote Request Received:\n\n" +
+               "Name: "    + data.name        + "\n" +
+               "Phone: "   + data.phone       + "\n" +
+               "Email: "   + data.email       + "\n" +
+               "Address: " + data.address     + "\n" +
+               "Service: " + data.serviceType + "\n" +
+               "Size: "    + data.size        + "\n" +
+               "Details: " + data.details     + "\n\n" +
+               "Timestamp: " + new Date().toString();
+
     MailApp.sendEmail(recipient, subject, body);
 
     return ContentService
       .createTextOutput(JSON.stringify({ "result": "success" }))
       .setMimeType(ContentService.MimeType.JSON);
 
-  } catch (e) {
+  } catch (err) {
     return ContentService
-      .createTextOutput(JSON.stringify({ "result": "error", "error": e.toString() }))
+      .createTextOutput(JSON.stringify({ "result": "error", "error": err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();
