@@ -8,6 +8,19 @@
  * 4. Click Deploy > Manage Deployments > edit existing > New Version > Deploy.
  */
 
+/**
+ * Run this function ONCE from the Apps Script editor (Run > testEmail)
+ * to authorize MailApp. You'll see a "Review Permissions" popup — accept it.
+ * After that, emails from doPost will work automatically.
+ */
+function testEmail() {
+  MailApp.sendEmail(
+    "cacheplows@gmail.com",
+    "Cache Cow - Email Authorization Test",
+    "If you're reading this, MailApp is authorized and emails will work correctly!"
+  );
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.tryLock(10000);
