@@ -35,20 +35,33 @@ function doPost(e) {
       data.details
     ]);
 
-    // Send Email Notification
-    var recipient = Session.getActiveUser().getEmail();
-    var subject = "NEW SNOW PLOW QUOTE: " + data.name;
-    var body = "New Quote Request Received:\n\n" +
-               "Name: "    + data.name        + "\n" +
-               "Phone: "   + data.phone       + "\n" +
-               "Email: "   + data.email       + "\n" +
-               "Address: " + data.address     + "\n" +
-               "Service: " + data.serviceType + "\n" +
-               "Size: "    + data.size        + "\n" +
-               "Details: " + data.details     + "\n\n" +
-               "Timestamp: " + new Date().toString();
+    // --- Email 1: Internal notification to business ---
+    var internalSubject = "NEW SNOW PLOW QUOTE: " + data.name;
+    var internalBody = "New Quote Request Received:\n\n" +
+                       "Name: "    + data.name        + "\n" +
+                       "Phone: "   + data.phone       + "\n" +
+                       "Email: "   + data.email       + "\n" +
+                       "Address: " + data.address     + "\n" +
+                       "Service: " + data.serviceType + "\n" +
+                       "Size: "    + data.size        + "\n" +
+                       "Details: " + data.details     + "\n\n" +
+                       "Timestamp: " + new Date().toString();
 
-    MailApp.sendEmail(recipient, subject, body);
+    MailApp.sendEmail("cacheplows@gmail.com", internalSubject, internalBody);
+
+    // --- Email 2: Confirmation to the customer ---
+    var customerSubject = "We received your quote request - Cache Cow Snow Plows";
+    var customerBody = "Hi " + data.name + ",\n\n" +
+                       "Thanks for reaching out to Cache Cow Snow Plows! We've received your quote request and will get back to you within 24 hours.\n\n" +
+                       "Here's a summary of what you submitted:\n\n" +
+                       "Service: " + data.serviceType + "\n" +
+                       "Address: " + data.address     + "\n" +
+                       "Size: "    + data.size        + "\n" +
+                       "Details: " + data.details     + "\n\n" +
+                       "If you have any urgent questions, give us a call!\n\n" +
+                       "- Cache Cow Snow Plows";
+
+    MailApp.sendEmail(data.email, customerSubject, customerBody);
 
     return ContentService
       .createTextOutput(JSON.stringify({ "result": "success" }))
