@@ -130,11 +130,114 @@
             windDirEl.textContent = data.wind_direction || "--";
             windGustEl.textContent =
                 data.wind_gust_mph != null ? `Gusts: ${data.wind_gust_mph} mph` : "Gusts: --";
+
+            // Render Air & Ground/Surface temperature trend charts
+            const history = Array.isArray(data.history) ? data.history : [];
+            renderTempChart("air-temp-chart", "air-chart-latest", history, "air_temp_f", "#38bdf8");
+            renderTempChart("surface-temp-chart", "surface-chart-latest", history, "surface_temp_f", "#facc15");
         } catch (err) {
             console.error("Failed to load USU weather JSON:", err);
             updatedEl.textContent = "Data unavailable";
             placeholderBadge.hidden = true;
         }
+    }
+
+    function renderTempChart(containerId, latestId, history, field, strokeColor) {
+        const container = document.getElementById(containerId);
+        const latestEl = document.getElementById(latestId);
+        if (!container) return;
+
+        const points = history
+            .filter((row) => row && row.t && row[field] != null && !Number.isNaN(Number(row[field])))
+            .map((row) => ({ t: new Date(row.t), v: Number(row[field]) }))
+            .filter((p) => !Number.isNaN(p.t.getTime()));
+
+        if (points.length < 2) {
+            if (latestEl) latestEl.textContent = points[0] ? `${points[0].v.toFixed(1)}°F` : "--";
+            container.innerHTML = `<div class="loading-box">Collecting temperature history…</div>`;
+            return;
+        }
+
+        if (latestEl) {
+            latestEl.textContent = `${points[points.length - 1].v.toFixed(1)}°F`;
+            latestEl.style.color = strokeColor;
+        }
+
+        const W = 440;
+        const H = 180;
+        const padL = 38;
+        const padR = 14;
+        const padT = 14;
+        const padB = 28;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const vals = points.map((p) => p.v);
+        let minV = Math.min(...vals, 32) - 2;
+        let maxV = Math.max(...vals, 32) + 2;
+        if (maxV - minV < 8) {
+            minV -= 3;
+            maxV += 3;
+        }
+
+        const tMin = points[0].t.getTime();
+        const tMax = points[points.length - 1].t.getTime();
+        const tSpan = Math.max(1, tMax - tMin);
+
+        const xOf = (t) => padL + ((t.getTime() - tMin) / tSpan) * plotW;
+        const yOf = (v) => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
+
+        const polyPoints = points.map((p) => `${xOf(p.t).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
+        const areaPath =
+            `M ${xOf(points[0].t).toFixed(1)},${(padT + plotH).toFixed(1)} ` +
+            points.map((p) => `L ${xOf(p.t).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ") +
+            ` L ${xOf(points[points.length - 1].t).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+        const freezeY = yOf(32).toFixed(1);
+        const midV = ((minV + maxV) / 2).toFixed(0);
+        const startLabel = formatShortHour(points[0].t.toISOString());
+        const midLabel = formatShortHour(points[Math.floor(points.length / 2)].t.toISOString());
+        const endLabel = formatShortHour(points[points.length - 1].t.toISOString());
+        const gradId = `${containerId}-grad`;
+
+        const lastPt = points[points.length - 1];
+        const dots = points
+            .map((p, idx) => {
+                const isLast = idx === points.length - 1;
+                const r = isLast ? 4.5 : 2.6;
+                return `<circle cx="${xOf(p.t).toFixed(1)}" cy="${yOf(p.v).toFixed(1)}" r="${r}" fill="${strokeColor}" />`;
+            })
+            .join("");
+
+        container.innerHTML = `
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <defs>
+                    <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.28" />
+                        <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
+                    </linearGradient>
+                </defs>
+                <!-- Horizontal grid -->
+                <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(148,163,184,0.16)" stroke-width="1" />
+                <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />
+                <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />
+                <!-- 32°F freezing reference -->
+                <line x1="${padL}" y1="${freezeY}" x2="${W - padR}" y2="${freezeY}" stroke="rgba(125,211,252,0.55)" stroke-width="1.2" stroke-dasharray="5 4" />
+                <text x="${padL - 5}" y="${Number(freezeY) + 3}" text-anchor="end" fill="#7dd3fc" font-size="9.5" font-weight="700">32°</text>
+                <!-- Y axis labels -->
+                <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" fill="#94a3b8" font-size="10">${maxV.toFixed(0)}°</text>
+                <text x="${padL - 5}" y="${(padT + plotH / 2 + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10">${midV}°</text>
+                <text x="${padL - 5}" y="${padT + plotH}" text-anchor="end" fill="#94a3b8" font-size="10">${minV.toFixed(0)}°</text>
+                <!-- Area & line -->
+                <path d="${areaPath}" fill="url(#${gradId})" />
+                <polyline fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${polyPoints}" />
+                ${dots}
+                <!-- X axis labels -->
+                <text x="${padL}" y="${H - 8}" text-anchor="start" fill="#94a3b8" font-size="10">${escapeHtml(startLabel)}</text>
+                <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10">${escapeHtml(midLabel)}</text>
+                <text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#94a3b8" font-size="10">${escapeHtml(endLabel)}</text>
+            </svg>
+        `;
     }
 
     // =========================================================================

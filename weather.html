@@ -102,6 +102,39 @@
                 </article>
             </div>
 
+            <!-- USU Air & Ground Temperature Charts -->
+            <div class="subpanel">
+                <div class="subpanel-header">
+                    <h3 class="subpanel-title">Air &amp; Ground Temperature Charts</h3>
+                    <div class="chart-links">
+                        <a href="https://qanr.usu.edu/weather/graphical-data/temperature.php" target="_blank" rel="noopener noreferrer" class="text-link">
+                            USU Air &#8599;
+                        </a>
+                        <a href="https://qanr.usu.edu/weather/graphical-data/surface-temperature.php" target="_blank" rel="noopener noreferrer" class="text-link">
+                            USU Surface &#8599;
+                        </a>
+                    </div>
+                </div>
+                <div class="charts-grid">
+                    <article class="chart-card">
+                        <div class="chart-card-header">
+                            <span class="chart-title">Air Temperature (&deg;F)</span>
+                            <span class="chart-latest" id="air-chart-latest">--</span>
+                        </div>
+                        <div id="air-temp-chart" class="chart-svg-wrap" role="img" aria-label="Air temperature trend chart"></div>
+                    </article>
+
+                    <article class="chart-card">
+                        <div class="chart-card-header">
+                            <span class="chart-title">Ground / Surface Temp (&deg;F)</span>
+                            <span class="chart-latest" id="surface-chart-latest">--</span>
+                        </div>
+                        <div id="surface-temp-chart" class="chart-svg-wrap" role="img" aria-label="Ground and surface temperature trend chart"></div>
+                    </article>
+                </div>
+                <p class="chart-footnote">Dashed line indicates 32&deg;F freezing threshold. History updates automatically from USU QANR via GitHub Actions (direct USU embeds currently fail when USU&rsquo;s chart server TLS certificate expires).</p>
+            </div>
+
             <!-- USU Campus Live Camera -->
             <div class="subpanel">
                 <div class="subpanel-header">

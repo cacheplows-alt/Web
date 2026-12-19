@@ -144,6 +144,7 @@ def main() -> None:
         "dew_point_f": existing.get("dew_point_f"),
         "is_placeholder": False,
         "notes": "",
+        "history": existing.get("history", []) if isinstance(existing.get("history"), list) else [],
     }
 
     notes: list[str] = []
@@ -173,6 +174,17 @@ def main() -> None:
             notes.append(f"Surface temp fetch failed: {exc}")
     else:
         notes.append("USU_SURFACE_TEMP_URL not configured yet; set it in scripts/fetch_usu.py or repository secrets.")
+
+    # Append latest point to rolling history (max 96 entries ~ 24h at 15m interval)
+    if payload["air_temp_f"] is not None or payload["surface_temp_f"] is not None:
+        payload["history"].append(
+            {
+                "t": now_iso,
+                "air_temp_f": payload["air_temp_f"],
+                "surface_temp_f": payload["surface_temp_f"],
+            }
+        )
+        payload["history"] = payload["history"][-96:]
 
     payload["notes"] = " ".join(notes) if notes else "Live data fetched successfully."
 

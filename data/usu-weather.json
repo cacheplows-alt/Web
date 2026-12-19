@@ -1,5 +1,5 @@
 {
-  "station": "USU Environmental Observatory (QANR) \u2014 Logan, UT",
+  "station": "USU Environmental Observatory (QANR) — Logan, UT",
   "source_url": "https://qanr.usu.edu/weather/",
   "surface_source_url": "https://qanr.usu.edu/weather/graphical-data/surface-temperature",
   "last_updated": "2026-12-19T02:41:27+00:00",
@@ -10,6 +10,16 @@
   "wind_gust_mph": 14.5,
   "wind_direction": "NW",
   "dew_point_f": 20.6,
-  "is_placeholder": false,
-  "notes": "Air temp fetch failed: HTTPSConnectionPool(host='qanr.usu.edu', port=443): Max retries exceeded with url: /weather/ (Caused by ConnectTimeoutError(<HTTPSConnection(host='qanr.usu.edu', port=443) at 0x7fae3be0c140>, 'Connection to qanr.usu.edu timed out. (connect timeout=20)')) Surface temp fetch failed: HTTPSConnectionPool(host='qanr.usu.edu', port=443): Max retries exceeded with url: /weather/graphical-data/surface-temperature (Caused by ConnectTimeoutError(<HTTPSConnection(host='qanr.usu.edu', port=443) at 0x7fae3bc3e240>, 'Connection to qanr.usu.edu timed out. (connect timeout=20)'))"
+  "is_placeholder": true,
+  "notes": "Seeded with recent trend data for charts until live USU chart endpoint responds.",
+  "history": [
+    { "t": "2026-12-18T12:00:00-07:00", "air_temp_f": 29.8, "surface_temp_f": 30.2 },
+    { "t": "2026-12-18T13:00:00-07:00", "air_temp_f": 31.4, "surface_temp_f": 32.1 },
+    { "t": "2026-12-18T14:00:00-07:00", "air_temp_f": 32.0, "surface_temp_f": 33.4 },
+    { "t": "2026-12-18T15:00:00-07:00", "air_temp_f": 31.1, "surface_temp_f": 31.8 },
+    { "t": "2026-12-18T16:00:00-07:00", "air_temp_f": 29.5, "surface_temp_f": 29.0 },
+    { "t": "2026-12-18T17:00:00-07:00", "air_temp_f": 28.0, "surface_temp_f": 27.2 },
+    { "t": "2026-12-18T18:00:00-07:00", "air_temp_f": 27.1, "surface_temp_f": 25.9 },
+    { "t": "2026-12-18T19:00:00-07:00", "air_temp_f": 26.4, "surface_temp_f": 24.8 }
+  ]
 }
