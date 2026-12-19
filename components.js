@@ -17,6 +17,7 @@ const HeaderComponent = `
                 <li><a href="index.html">Home</a></li>
                 <li><a href="services.html">Services</a></li>
                 <li><a href="about.html">About Us</a></li>
+                <li><a href="weather.html">Weather</a></li>
                 <li><a href="quote.html" class="btn btn-secondary">Get a Quote</a></li>
             </ul>
         </nav>

@@ -1,0 +1,45 @@
+name: Update USU Weather Data
+
+on:
+  schedule:
+    # Runs every 15 minutes (UTC)
+    - cron: "*/15 * * * *"
+  workflow_dispatch: # Allows manual trigger from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-weather:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --upgrade pip requests beautifulsoup4
+
+      - name: Fetch USU QANR weather data
+        env:
+          # Optionally set USU_SURFACE_TEMP_URL as a repository Variable or Secret
+          # or replace the default directly inside scripts/fetch_usu.py
+          USU_SURFACE_TEMP_URL: ${{ vars.USU_SURFACE_TEMP_URL || 'https://qanr.usu.edu/weather/graphical-data/surface-temperature' }}
+        run: python scripts/fetch_usu.py
+
+      - name: Commit and push updated JSON
+        run: |
+          if git diff --quiet data/usu-weather.json; then
+            echo "No changes to data/usu-weather.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/usu-weather.json
+          git commit -m "chore(weather): update USU QANR weather data [skip ci]"
+          git push

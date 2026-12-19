@@ -1,0 +1,15 @@
+{
+  "station": "USU Environmental Observatory (QANR) — Logan, UT",
+  "source_url": "https://qanr.usu.edu/weather/",
+  "surface_source_url": "https://qanr.usu.edu/weather/graphical-data/surface-temperature",
+  "last_updated": "2026-12-18T19:15:00-07:00",
+  "air_temp_f": 26.4,
+  "surface_temp_f": 24.8,
+  "relative_humidity_pct": 78,
+  "wind_speed_mph": 9.2,
+  "wind_gust_mph": 14.5,
+  "wind_direction": "NW",
+  "dew_point_f": 20.6,
+  "is_placeholder": true,
+  "notes": "Placeholder data until GitHub Actions populates live readings from USU QANR."
+}

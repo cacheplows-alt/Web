@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1120">
+    <title>Weather &amp; Road Conditions | Cache Cow Snow Plows</title>
+    <link rel="icon" href="assets/images/icon_snowflake.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="weather.css">
+</head>
+
+<body>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <div class="brand-group">
+                <a href="index.html" class="back-link" aria-label="Back to Cache Cow Snow Plows Home">
+                    &#8592; Cache Cow
+                </a>
+                <div>
+                    <h1 class="page-title">Logan Weather &amp; Roads</h1>
+                    <p class="page-subtitle">Cache Valley Live Winter Conditions &bull; 41.7370, -111.8338</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="status-pill" id="refresh-status" aria-live="polite">
+                    <span class="pulse-dot" aria-hidden="true"></span>
+                    <span id="countdown-text">Next refresh in 60s</span>
+                </div>
+                <button type="button" id="refresh-all-btn" class="btn-primary">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                        <polyline points="21 3 21 9 15 9" />
+                    </svg>
+                    <span>Refresh All</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container dashboard-main">
+        <!-- NWS Active Alerts Banner -->
+        <section id="alerts-section" class="alerts-section" aria-label="Weather Alerts">
+            <div id="alerts-container" class="alerts-container">
+                <div class="alert-calm">Checking National Weather Service alerts for Logan, UT&hellip;</div>
+            </div>
+        </section>
+
+        <!-- Section 1: Local Live Conditions (USU Environmental Observatory / QANR) -->
+        <section class="panel" aria-labelledby="usu-heading">
+            <div class="panel-header">
+                <div>
+                    <h2 id="usu-heading" class="panel-title">Local Live Conditions</h2>
+                    <p class="panel-meta" id="usu-station">USU Environmental Observatory (QANR) &mdash; Logan, UT</p>
+                </div>
+                <div class="meta-badges">
+                    <span id="usu-placeholder-badge" class="badge badge-warn" hidden>Placeholder Data</span>
+                    <span id="usu-updated" class="badge badge-muted">Loading&hellip;</span>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <article class="kpi-card">
+                    <span class="kpi-label">Air Temperature</span>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="kpi-air-temp">--</span>
+                        <span class="kpi-unit">&deg;F</span>
+                    </div>
+                    <span class="kpi-sub" id="kpi-dew-point">Dew point: --</span>
+                </article>
+
+                <article class="kpi-card kpi-card-surface" id="surface-card">
+                    <span class="kpi-label">Surface / Road Temp</span>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="kpi-surface-temp">--</span>
+                        <span class="kpi-unit">&deg;F</span>
+                    </div>
+                    <span class="kpi-sub" id="kpi-road-risk">Checking freeze risk&hellip;</span>
+                </article>
+
+                <article class="kpi-card">
+                    <span class="kpi-label">Relative Humidity</span>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="kpi-humidity">--</span>
+                        <span class="kpi-unit">%</span>
+                    </div>
+                    <span class="kpi-sub">Moisture level</span>
+                </article>
+
+                <article class="kpi-card">
+                    <span class="kpi-label">Wind Speed / Dir</span>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="kpi-wind-speed">--</span>
+                        <span class="kpi-unit">mph</span>
+                        <span class="wind-dir-pill" id="kpi-wind-dir">--</span>
+                    </div>
+                    <span class="kpi-sub" id="kpi-wind-gust">Gusts: --</span>
+                </article>
+            </div>
+
+            <!-- USU Campus Live Camera -->
+            <div class="subpanel">
+                <div class="subpanel-header">
+                    <h3 class="subpanel-title">USU Campus Live Camera</h3>
+                    <a href="https://qanr.usu.edu/weather/" target="_blank" rel="noopener noreferrer" class="text-link">
+                        Open QANR Live Page &#8599;
+                    </a>
+                </div>
+                <div class="media-16x9 camera-embed-wrap">
+                    <iframe
+                        id="usu-cam-iframe"
+                        src="https://qanr.usu.edu/weather/"
+                        title="USU Environmental Observatory Live Camera"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen>
+                    </iframe>
+                    <div class="embed-fallback-bar">
+                        <span>If the live feed is blocked by your browser or USU&rsquo;s frame policy:</span>
+                        <a href="https://qanr.usu.edu/weather/" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm">
+                            View USU Weather &amp; Cam &#8599;
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Live UDOT Traffic Cameras -->
+        <section class="panel" aria-labelledby="udot-heading">
+            <div class="panel-header">
+                <div>
+                    <h2 id="udot-heading" class="panel-title">Live UDOT Traffic Cameras</h2>
+                    <p class="panel-meta">Logan, UT &bull; Tap any camera to expand &bull; Auto-refreshes every 60s</p>
+                </div>
+                <span id="cams-updated" class="badge badge-muted">Snapshots: --</span>
+            </div>
+
+            <div class="cam-grid">
+                <!-- Camera 1: Main St / US-91 @ 1000 N -->
+                <article class="cam-card" data-cam-id="cam1" tabindex="0" role="button" aria-label="Expand Main St / US-91 at 1000 N camera">
+                    <div class="cam-card-top">
+                        <div>
+                            <h3 class="cam-title">Main St / US-91 @ 1000 N</h3>
+                            <span class="cam-sub" id="cam1-status">UDOT Snapshot #179297</span>
+                        </div>
+                        <span class="expand-hint" aria-hidden="true">&#x26F6;</span>
+                    </div>
+                    <div class="media-16x9 cam-image-box">
+                        <img
+                            id="cam1-img"
+                            src="https://www.udottraffic.utah.gov/map/Cctv/179297"
+                            alt="Main St / US-91 @ 1000 N, Logan UT">
+                        <div id="cam1-fallback" class="cam-fallback" hidden>
+                            <p>Unable to load UDOT snapshot #179297.</p>
+                            <a href="https://www.udottraffic.utah.gov/map/Cctv/179297" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" onclick="event.stopPropagation();">
+                                Open Direct Image &#8599;
+                            </a>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Camera 2: Main St & US-89 intersection -->
+                <article class="cam-card" data-cam-id="cam2" tabindex="0" role="button" aria-label="Expand Main St and US-89 intersection camera">
+                    <div class="cam-card-top">
+                        <div>
+                            <h3 class="cam-title">US-89/91 @ Main St / SR-165</h3>
+                            <span class="cam-sub" id="cam2-status">UDOT Snapshot #179626</span>
+                        </div>
+                        <span class="expand-hint" aria-hidden="true">&#x26F6;</span>
+                    </div>
+                    <div class="media-16x9 cam-image-box">
+                        <img
+                            id="cam2-img"
+                            src="https://www.udottraffic.utah.gov/map/Cctv/179626"
+                            alt="US-89/91 @ Main St / SR-165, Logan UT">
+                        <div id="cam2-fallback" class="cam-fallback" hidden>
+                            <p>Unable to load UDOT snapshot #179626.</p>
+                            <a href="https://www.udottraffic.utah.gov/map/Cctv/179626" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" onclick="event.stopPropagation();">
+                                Open Direct Image &#8599;
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- Section 3: Quick Links Launcher -->
+        <section class="panel" aria-labelledby="links-heading">
+            <div class="panel-header">
+                <h2 id="links-heading" class="panel-title">Quick Links</h2>
+                <p class="panel-meta">One-tap access to external radar &amp; forecast tools</p>
+            </div>
+            <div class="quick-links-row">
+                <a href="https://www.ksl.com/weather/radar" target="_blank" rel="noopener noreferrer" class="quick-link-btn">
+                    <span class="ql-title">KSL Vortex Radar</span>
+                    <span class="ql-sub">Regional Utah Doppler &#8599;</span>
+                </a>
+                <a href="https://deepmind.google.com/science/weatherlab?lat=41.7370&lon=-111.8338" target="_blank" rel="noopener noreferrer" class="quick-link-btn">
+                    <span class="ql-title">Google Weather Lab</span>
+                    <span class="ql-sub">WeatherNext 3 / Global MetNet (Logan) &#8599;</span>
+                </a>
+                <a href="https://qanr.usu.edu/weather/" target="_blank" rel="noopener noreferrer" class="quick-link-btn">
+                    <span class="ql-title">USU QANR Weather</span>
+                    <span class="ql-sub">Full Environmental Observatory Page &#8599;</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- Section 4: Interactive Radar & NWS Forecast -->
+        <section class="panel" aria-labelledby="radar-heading">
+            <div class="panel-header">
+                <div>
+                    <h2 id="radar-heading" class="panel-title">Radar &amp; Forecast</h2>
+                    <p class="panel-meta">Centered on Logan, UT &bull; Official NWS Feed</p>
+                </div>
+                <div class="radar-toggle" role="tablist" aria-label="Radar provider">
+                    <button type="button" class="toggle-btn active" data-radar="windy" role="tab" aria-selected="true">Windy</button>
+                    <button type="button" class="toggle-btn" data-radar="rainviewer" role="tab" aria-selected="false">RainViewer</button>
+                </div>
+            </div>
+
+            <div class="media-16x9 radar-wrap">
+                <iframe
+                    id="radar-iframe"
+                    src="https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=in&metricTemp=%C2%B0F&metricWind=mph&zoom=9&overlay=radar&product=radar&level=surface&lat=41.7370&lon=-111.8338"
+                    title="Interactive Weather Radar for Logan, UT"
+                    loading="lazy"
+                    allowfullscreen>
+                </iframe>
+            </div>
+
+            <!-- Next 12 Hours (NWS Hourly) -->
+            <div class="subpanel">
+                <div class="subpanel-header">
+                    <h3 class="subpanel-title">Next 12 Hours</h3>
+                    <span id="nws-hourly-status" class="badge badge-muted">NWS Hourly</span>
+                </div>
+                <div id="hourly-grid" class="hourly-strip" aria-live="polite">
+                    <div class="loading-box">Loading hourly forecast from api.weather.gov&hellip;</div>
+                </div>
+            </div>
+
+            <!-- 7-Day Forecast (NWS Daily Periods) -->
+            <div class="subpanel">
+                <div class="subpanel-header">
+                    <h3 class="subpanel-title">7-Day Outlook</h3>
+                    <span id="nws-daily-status" class="badge badge-muted">NWS Forecast</span>
+                </div>
+                <div id="daily-grid" class="daily-grid" aria-live="polite">
+                    <div class="loading-box">Loading 7-day forecast from api.weather.gov&hellip;</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <p>Cache Cow Snow Plows &bull; Logan, UT</p>
+            <p class="footer-note">Data: USU QANR, UDOT Traffic, National Weather Service (weather.gov), Windy / RainViewer</p>
+        </div>
+    </footer>
+
+    <!-- Tap-to-Expand Camera Modal -->
+    <div id="cam-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-cam-title" hidden>
+        <div class="modal-backdrop" data-close-modal="true"></div>
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 id="modal-cam-title" class="modal-title">Camera Snapshot</h3>
+                    <p id="modal-cam-meta" class="modal-meta">Live UDOT feed</p>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="modal-refresh-btn" class="btn-secondary btn-sm">Refresh</button>
+                    <button type="button" id="modal-close-btn" class="btn-icon-close" aria-label="Close expanded camera view">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <img id="modal-cam-img" alt="Expanded traffic camera snapshot">
+            </div>
+        </div>
+    </div>
+
+    <script src="weather.js"></script>
+</body>
+
+</html>
