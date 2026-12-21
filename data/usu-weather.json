@@ -2,7 +2,7 @@
   "station": "USU Environmental Observatory (QANR) \u2014 Logan, UT",
   "source_url": "https://qanr.usu.edu/weather/",
   "surface_source_url": "https://qanr.usu.edu/weather/graphical-data/surface-temperature",
-  "last_updated": "2026-12-21T09:44:11+00:00",
+  "last_updated": "2026-12-21T19:30:19+00:00",
   "air_temp_f": 26.4,
   "surface_temp_f": 24.8,
   "relative_humidity_pct": 78,
@@ -110,6 +110,11 @@
     },
     {
       "t": "2026-12-21T09:44:11+00:00",
+      "air_temp_f": 26.4,
+      "surface_temp_f": 24.8
+    },
+    {
+      "t": "2026-12-21T19:30:19+00:00",
       "air_temp_f": 26.4,
       "surface_temp_f": 24.8
     }
