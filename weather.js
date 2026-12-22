@@ -84,13 +84,136 @@
     }
 
     // =========================================================================
-    // 1. USU QANR Local JSON
+    // 1. USU QANR Live Highcharts API (with local JSON fallback)
     // =========================================================================
-    async function loadUsuWeather() {
-        const stationEl = document.getElementById("usu-station");
+    const USU_CHART_API = "https://campusweather1.uwrl.usu.edu/Charts/Get-HC-main.php";
+    const COMPASS = [
+        "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+        "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+    ];
+    const hcInstances = {};
+
+    function degToCompass(deg) {
+        if (deg == null || Number.isNaN(Number(deg))) return "--";
+        return COMPASS[Math.round(Number(deg) / 22.5) % 16];
+    }
+
+    function calcRelativeHumidity(tempF, dewF) {
+        if (tempF == null || dewF == null) return null;
+        const tC = ((Number(tempF) - 32) * 5) / 9;
+        const dC = ((Number(dewF) - 32) * 5) / 9;
+        const a = 17.625;
+        const b = 243.04;
+        const rh = 100 * Math.exp((a * dC) / (b + dC) - (a * tC) / (b + tC));
+        return Math.max(0, Math.min(100, Math.round(rh)));
+    }
+
+    function getLatestPoint(chartJson, nameSubstring) {
+        if (!chartJson || !Array.isArray(chartJson.series)) return null;
+        const needle = nameSubstring.toLowerCase();
+        const series = chartJson.series.find((s) =>
+            String(s.name || "").toLowerCase().includes(needle)
+        );
+        if (!series || !Array.isArray(series.data)) return null;
+        for (let i = series.data.length - 1; i >= 0; i -= 1) {
+            const pt = series.data[i];
+            if (Array.isArray(pt) && pt.length >= 2 && pt[1] != null) {
+                return { ts: pt[0], value: Number(pt[1]), name: series.name };
+            }
+        }
+        return null;
+    }
+
+    function renderUsuHighchart(containerId, chartJson, fallbackTitle) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        if (typeof Highcharts === "undefined") {
+            container.innerHTML = `<div class="loading-box">Highcharts library failed to load.</div>`;
+            return;
+        }
+
+        Highcharts.setOptions({ time: { useUTC: false } });
+
+        // Clone and apply high-contrast dark mode theme on top of USU's direct chart config
+        const darkOpts = {
+            chart: {
+                ...(chartJson.chart || {}),
+                renderTo: containerId,
+                backgroundColor: "transparent",
+                zoomType: "x",
+                style: { fontFamily: "Inter, system-ui, sans-serif" },
+            },
+            title: { text: fallbackTitle || chartJson.title?.text || "", style: { color: "#e2e8f0", fontSize: "13px", fontWeight: "600" } },
+            credits: { enabled: false },
+            xAxis: {
+                ...(chartJson.xAxis || {}),
+                type: "datetime",
+                gridLineColor: "rgba(148,163,184,0.12)",
+                lineColor: "rgba(148,163,184,0.28)",
+                tickColor: "rgba(148,163,184,0.28)",
+                labels: { style: { color: "#94a3b8", fontSize: "11px" } },
+            },
+            yAxis: (Array.isArray(chartJson.yAxis) ? chartJson.yAxis : [chartJson.yAxis || {}]).map((ax) => ({
+                ...ax,
+                gridLineColor: "rgba(148,163,184,0.14)",
+                labels: { ...(ax.labels || {}), style: { color: "#94a3b8", fontSize: "11px" } },
+                title: { ...(ax.title || {}), style: { color: "#94a3b8", fontSize: "11px" } },
+            })),
+            legend: {
+                ...(chartJson.legend || {}),
+                itemStyle: { color: "#cbd5e1", fontSize: "11px", fontWeight: "600" },
+                itemHoverStyle: { color: "#38bdf8" },
+                itemHiddenStyle: { color: "#475569" },
+            },
+            tooltip: {
+                ...(chartJson.tooltip || {}),
+                shared: true,
+                useHTML: true,
+                backgroundColor: "rgba(15, 23, 42, 0.95)",
+                borderColor: "rgba(56, 189, 248, 0.45)",
+                style: { color: "#f8fafc", fontSize: "12px" },
+                xDateFormat: "%a, %b %e %l:%M %p",
+                valueDecimals: 1,
+            },
+            plotOptions: {
+                ...(chartJson.plotOptions || {}),
+                series: {
+                    ...(chartJson.plotOptions?.series || {}),
+                    lineWidth: 2,
+                    marker: { enabled: false },
+                },
+            },
+            series: (chartJson.series || []).map((s) => {
+                const isZero = String(s.name || "").toLowerCase() === "zero";
+                if (isZero) {
+                    return {
+                        ...s,
+                        color: "#7dd3fc",
+                        dashStyle: "Dash",
+                        lineWidth: 1.5,
+                        enableMouseTracking: false,
+                    };
+                }
+                return s;
+            }),
+        };
+
+        if (hcInstances[containerId]) {
+            hcInstances[containerId].destroy();
+        }
+        hcInstances[containerId] = new Highcharts.Chart(darkOpts);
+    }
+
+    async function fetchUsuChart(chartId) {
+        const url = withCacheBuster(`${USU_CHART_API}?chart=${chartId}&units=US`);
+        const resp = await fetch(url, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`USU chart ${chartId} HTTP ${resp.status}`);
+        return resp.json();
+    }
+
+    function applyKpis({ airTemp, dewPoint, surfaceTemp, humidity, windSpeed, windDir, updatedTs, isPlaceholder }) {
         const updatedEl = document.getElementById("usu-updated");
         const placeholderBadge = document.getElementById("usu-placeholder-badge");
-
         const airTempEl = document.getElementById("kpi-air-temp");
         const dewPointEl = document.getElementById("kpi-dew-point");
         const surfaceTempEl = document.getElementById("kpi-surface-temp");
@@ -100,144 +223,106 @@
         const windSpeedEl = document.getElementById("kpi-wind-speed");
         const windDirEl = document.getElementById("kpi-wind-dir");
         const windGustEl = document.getElementById("kpi-wind-gust");
+        const airLatestEl = document.getElementById("air-chart-latest");
+        const surfLatestEl = document.getElementById("surface-chart-latest");
 
-        try {
-            const resp = await fetch(withCacheBuster(CONFIG.usuJsonPath), { cache: "no-store" });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const data = await resp.json();
+        updatedEl.textContent = updatedTs ? `Updated: ${formatTimestamp(updatedTs)}` : "Live";
+        placeholderBadge.hidden = !isPlaceholder;
 
-            if (data.station) stationEl.textContent = data.station;
-            updatedEl.textContent = `Updated: ${formatTimestamp(data.last_updated)}`;
-            placeholderBadge.hidden = !data.is_placeholder;
-
-            airTempEl.textContent = data.air_temp_f ?? "--";
-            dewPointEl.textContent =
-                data.dew_point_f != null ? `Dew point: ${data.dew_point_f}°F` : "Dew point: --";
-
-            const surf = data.surface_temp_f;
-            surfaceTempEl.textContent = surf ?? "--";
-            if (surf != null && Number(surf) <= 32) {
-                surfaceCard.classList.add("is-freezing");
-                roadRiskEl.textContent =
-                    Number(surf) <= 28 ? "High ice / refreeze risk" : "Near freezing — watch bridges";
-            } else {
-                surfaceCard.classList.remove("is-freezing");
-                roadRiskEl.textContent = surf != null ? "Above freezing" : "Surface feed pending";
-            }
-
-            humidityEl.textContent = data.relative_humidity_pct ?? "--";
-            windSpeedEl.textContent = data.wind_speed_mph ?? "--";
-            windDirEl.textContent = data.wind_direction || "--";
-            windGustEl.textContent =
-                data.wind_gust_mph != null ? `Gusts: ${data.wind_gust_mph} mph` : "Gusts: --";
-
-            // Render Air & Ground/Surface temperature trend charts
-            const history = Array.isArray(data.history) ? data.history : [];
-            renderTempChart("air-temp-chart", "air-chart-latest", history, "air_temp_f", "#38bdf8");
-            renderTempChart("surface-temp-chart", "surface-chart-latest", history, "surface_temp_f", "#facc15");
-        } catch (err) {
-            console.error("Failed to load USU weather JSON:", err);
-            updatedEl.textContent = "Data unavailable";
-            placeholderBadge.hidden = true;
+        airTempEl.textContent = airTemp != null ? Number(airTemp).toFixed(1) : "--";
+        if (airLatestEl) {
+            airLatestEl.textContent = airTemp != null ? `${Number(airTemp).toFixed(1)}°F` : "--";
+            airLatestEl.style.color = "#38bdf8";
         }
+        dewPointEl.textContent = dewPoint != null ? `Dew point: ${Number(dewPoint).toFixed(1)}°F` : "Dew point: --";
+
+        surfaceTempEl.textContent = surfaceTemp != null ? Number(surfaceTemp).toFixed(1) : "--";
+        if (surfLatestEl) {
+            surfLatestEl.textContent = surfaceTemp != null ? `${Number(surfaceTemp).toFixed(1)}°F` : "--";
+            surfLatestEl.style.color = "#facc15";
+        }
+        if (surfaceTemp != null && Number(surfaceTemp) <= 32) {
+            surfaceCard.classList.add("is-freezing");
+            roadRiskEl.textContent =
+                Number(surfaceTemp) <= 28 ? "High ice / refreeze risk" : "Near freezing — watch bridges";
+        } else {
+            surfaceCard.classList.remove("is-freezing");
+            roadRiskEl.textContent = surfaceTemp != null ? "Above freezing" : "Surface feed pending";
+        }
+
+        humidityEl.textContent = humidity != null ? humidity : "--";
+        windSpeedEl.textContent = windSpeed != null ? Number(windSpeed).toFixed(1) : "--";
+        windDirEl.textContent = windDir || "--";
+        windGustEl.textContent = "Live USU campus station";
     }
 
-    function renderTempChart(containerId, latestId, history, field, strokeColor) {
-        const container = document.getElementById(containerId);
-        const latestEl = document.getElementById(latestId);
-        if (!container) return;
+    async function loadUsuWeather() {
+        try {
+            const [airRes, surfRes, dpRes, wdRes] = await Promise.allSettled([
+                fetchUsuChart(61),
+                fetchUsuChart(121),
+                fetchUsuChart(49),
+                fetchUsuChart(136),
+            ]);
 
-        const points = history
-            .filter((row) => row && row.t && row[field] != null && !Number.isNaN(Number(row[field])))
-            .map((row) => ({ t: new Date(row.t), v: Number(row[field]) }))
-            .filter((p) => !Number.isNaN(p.t.getTime()));
+            const airChart = airRes.status === "fulfilled" ? airRes.value : null;
+            const surfChart = surfRes.status === "fulfilled" ? surfRes.value : null;
+            const dpChart = dpRes.status === "fulfilled" ? dpRes.value : null;
+            const wdChart = wdRes.status === "fulfilled" ? wdRes.value : null;
 
-        if (points.length < 2) {
-            if (latestEl) latestEl.textContent = points[0] ? `${points[0].v.toFixed(1)}°F` : "--";
-            container.innerHTML = `<div class="loading-box">Collecting temperature history…</div>`;
-            return;
+            if (!airChart && !surfChart) {
+                throw new Error("Both live USU chart endpoints failed");
+            }
+
+            if (airChart) renderUsuHighchart("air-temp-chart", airChart, "USU Air Temperature (All Stations)");
+            if (surfChart) renderUsuHighchart("surface-temp-chart", surfChart, "USU Surface & Air Temperature");
+
+            const airPt = getLatestPoint(airChart, "campus") || getLatestPoint(surfChart, "air temperature");
+            const irWestPt = getLatestPoint(surfChart, "ir west");
+            const irEastPt = getLatestPoint(surfChart, "ir east");
+            const windSpeedPt = getLatestPoint(surfChart, "wind speed");
+            const dpTempPt = getLatestPoint(dpChart, "temperature");
+            const dewPt = getLatestPoint(dpChart, "dewpoint");
+            const wdPt = getLatestPoint(wdChart, "campus");
+
+            const surfVals = [irWestPt?.value, irEastPt?.value].filter((v) => v != null);
+            const surfaceAvg = surfVals.length > 0 ? surfVals.reduce((a, b) => a + b, 0) / surfVals.length : null;
+            const airTemp = airPt?.value ?? dpTempPt?.value ?? null;
+            const dewPoint = dewPt?.value ?? null;
+            const humidity = calcRelativeHumidity(airTemp, dewPoint);
+            const latestTsMs = Math.max(airPt?.ts || 0, irWestPt?.ts || 0, irEastPt?.ts || 0);
+
+            applyKpis({
+                airTemp,
+                dewPoint,
+                surfaceTemp: surfaceAvg,
+                humidity,
+                windSpeed: windSpeedPt?.value ?? null,
+                windDir: wdPt ? degToCompass(wdPt.value) : "--",
+                updatedTs: latestTsMs ? new Date(latestTsMs).toISOString() : null,
+                isPlaceholder: false,
+            });
+        } catch (liveErr) {
+            console.warn("Live USU chart API unavailable, falling back to local JSON:", liveErr);
+            try {
+                const resp = await fetch(withCacheBuster(CONFIG.usuJsonPath), { cache: "no-store" });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                applyKpis({
+                    airTemp: data.air_temp_f,
+                    dewPoint: data.dew_point_f,
+                    surfaceTemp: data.surface_temp_f,
+                    humidity: data.relative_humidity_pct,
+                    windSpeed: data.wind_speed_mph,
+                    windDir: data.wind_direction,
+                    updatedTs: data.last_updated,
+                    isPlaceholder: Boolean(data.is_placeholder),
+                });
+            } catch (jsonErr) {
+                console.error("Failed to load fallback USU weather JSON:", jsonErr);
+                document.getElementById("usu-updated").textContent = "Data unavailable";
+            }
         }
-
-        if (latestEl) {
-            latestEl.textContent = `${points[points.length - 1].v.toFixed(1)}°F`;
-            latestEl.style.color = strokeColor;
-        }
-
-        const W = 440;
-        const H = 180;
-        const padL = 38;
-        const padR = 14;
-        const padT = 14;
-        const padB = 28;
-        const plotW = W - padL - padR;
-        const plotH = H - padT - padB;
-
-        const vals = points.map((p) => p.v);
-        let minV = Math.min(...vals, 32) - 2;
-        let maxV = Math.max(...vals, 32) + 2;
-        if (maxV - minV < 8) {
-            minV -= 3;
-            maxV += 3;
-        }
-
-        const tMin = points[0].t.getTime();
-        const tMax = points[points.length - 1].t.getTime();
-        const tSpan = Math.max(1, tMax - tMin);
-
-        const xOf = (t) => padL + ((t.getTime() - tMin) / tSpan) * plotW;
-        const yOf = (v) => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
-
-        const polyPoints = points.map((p) => `${xOf(p.t).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ");
-        const areaPath =
-            `M ${xOf(points[0].t).toFixed(1)},${(padT + plotH).toFixed(1)} ` +
-            points.map((p) => `L ${xOf(p.t).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(" ") +
-            ` L ${xOf(points[points.length - 1].t).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
-
-        const freezeY = yOf(32).toFixed(1);
-        const midV = ((minV + maxV) / 2).toFixed(0);
-        const startLabel = formatShortHour(points[0].t.toISOString());
-        const midLabel = formatShortHour(points[Math.floor(points.length / 2)].t.toISOString());
-        const endLabel = formatShortHour(points[points.length - 1].t.toISOString());
-        const gradId = `${containerId}-grad`;
-
-        const lastPt = points[points.length - 1];
-        const dots = points
-            .map((p, idx) => {
-                const isLast = idx === points.length - 1;
-                const r = isLast ? 4.5 : 2.6;
-                return `<circle cx="${xOf(p.t).toFixed(1)}" cy="${yOf(p.v).toFixed(1)}" r="${r}" fill="${strokeColor}" />`;
-            })
-            .join("");
-
-        container.innerHTML = `
-            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                <defs>
-                    <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.28" />
-                        <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
-                    </linearGradient>
-                </defs>
-                <!-- Horizontal grid -->
-                <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(148,163,184,0.16)" stroke-width="1" />
-                <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />
-                <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />
-                <!-- 32°F freezing reference -->
-                <line x1="${padL}" y1="${freezeY}" x2="${W - padR}" y2="${freezeY}" stroke="rgba(125,211,252,0.55)" stroke-width="1.2" stroke-dasharray="5 4" />
-                <text x="${padL - 5}" y="${Number(freezeY) + 3}" text-anchor="end" fill="#7dd3fc" font-size="9.5" font-weight="700">32°</text>
-                <!-- Y axis labels -->
-                <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" fill="#94a3b8" font-size="10">${maxV.toFixed(0)}°</text>
-                <text x="${padL - 5}" y="${(padT + plotH / 2 + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10">${midV}°</text>
-                <text x="${padL - 5}" y="${padT + plotH}" text-anchor="end" fill="#94a3b8" font-size="10">${minV.toFixed(0)}°</text>
-                <!-- Area & line -->
-                <path d="${areaPath}" fill="url(#${gradId})" />
-                <polyline fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${polyPoints}" />
-                ${dots}
-                <!-- X axis labels -->
-                <text x="${padL}" y="${H - 8}" text-anchor="start" fill="#94a3b8" font-size="10">${escapeHtml(startLabel)}</text>
-                <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10">${escapeHtml(midLabel)}</text>
-                <text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#94a3b8" font-size="10">${escapeHtml(endLabel)}</text>
-            </svg>
-        `;
     }
 
     // =========================================================================

@@ -10,7 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="weather.css?v=2">
+    <link rel="stylesheet" href="weather.css?v=3">
+    <script src="https://code.highcharts.com/highcharts.js"></script>
 </head>
 
 <body>
@@ -121,7 +122,7 @@
                             <span class="chart-title">Air Temperature (&deg;F)</span>
                             <span class="chart-latest" id="air-chart-latest">--</span>
                         </div>
-                        <div id="air-temp-chart" class="chart-svg-wrap" role="img" aria-label="Air temperature trend chart"></div>
+                        <div id="air-temp-chart" class="usu-hc-container" aria-label="Live USU Air Temperature Highcharts chart"></div>
                     </article>
 
                     <article class="chart-card">
@@ -129,10 +130,10 @@
                             <span class="chart-title">Ground / Surface Temp (&deg;F)</span>
                             <span class="chart-latest" id="surface-chart-latest">--</span>
                         </div>
-                        <div id="surface-temp-chart" class="chart-svg-wrap" role="img" aria-label="Ground and surface temperature trend chart"></div>
+                        <div id="surface-temp-chart" class="usu-hc-container" aria-label="Live USU Surface and Air Temperature Highcharts chart"></div>
                     </article>
                 </div>
-                <p class="chart-footnote">Dashed line indicates 32&deg;F freezing threshold. History updates automatically from USU QANR via GitHub Actions (direct USU embeds currently fail when USU&rsquo;s chart server TLS certificate expires).</p>
+                <p class="chart-footnote">Live interactive charts directly from USU QANR (drag to zoom, tap legend items to toggle stations, double-tap/reset to zoom out). Dashed/32&deg; line marks freezing.</p>
             </div>
 
             <!-- USU Campus Live Camera -->
@@ -319,7 +320,7 @@
         </div>
     </div>
 
-    <script src="weather.js?v=2"></script>
+    <script src="weather.js?v=3"></script>
 </body>
 
 </html>

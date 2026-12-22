@@ -1,118 +1,70 @@
 #!/usr/bin/env python3
 """
 Fetch live weather observations from the USU Environmental Observatory (QANR)
-and optional surface/road temperature page, then write ./data/usu-weather.json.
+JSON chart API (campusweather1.uwrl.usu.edu) and write ./data/usu-weather.json.
 
-Dependencies:
-    pip install requests beautifulsoup4
+This JSON file serves as a static fallback for the dashboard; the browser also
+fetches the live CORS-enabled USU chart endpoints directly.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import re
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 import requests
-from bs4 import BeautifulSoup
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-USU_AIR_URL = "https://qanr.usu.edu/weather/"
-# Replace with the actual surface/road temperature page URL (or set env var USU_SURFACE_TEMP_URL)
-USU_SURFACE_URL = os.environ.get(
-    "USU_SURFACE_TEMP_URL",
-    "https://qanr.usu.edu/weather/graphical-data/surface-temperature",
-)
-
+USU_API_BASE = "https://campusweather1.uwrl.usu.edu/Charts/Get-HC-main.php"
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "data" / "usu-weather.json"
 REQUEST_TIMEOUT = 20
 HEADERS = {
     "User-Agent": "CacheCowSnowPlows-WeatherBot/1.0 (+https://github.com/cacheplows-alt/Web)"
 }
+COMPASS = [
+    "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+]
 
 
-def fetch_html(url: str) -> str:
-    """Fetch HTML text from a URL with sane timeout and headers."""
-    resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+def fetch_chart(chart_id: int) -> dict[str, Any]:
+    resp = requests.get(
+        USU_API_BASE,
+        params={"chart": chart_id, "units": "US"},
+        headers=HEADERS,
+        timeout=REQUEST_TIMEOUT,
+    )
     resp.raise_for_status()
-    return resp.text
+    return resp.json()
 
 
-def extract_number(pattern: str, text: str) -> Optional[float]:
-    """Return the first captured float matching regex pattern, or None."""
-    match = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
-    if not match:
+def latest_point(chart_json: dict[str, Any], name_substring: str) -> tuple[Optional[int], Optional[float]]:
+    needle = name_substring.lower()
+    for series in chart_json.get("series", []):
+        if needle in str(series.get("name", "")).lower():
+            data = series.get("data") or []
+            for item in reversed(data):
+                if isinstance(item, (list, tuple)) and len(item) >= 2 and item[1] is not None:
+                    return int(item[0]), float(item[1])
+    return None, None
+
+
+def deg_to_compass(deg: Optional[float]) -> Optional[str]:
+    if deg is None:
         return None
-    try:
-        return round(float(match.group(1)), 1)
-    except (ValueError, TypeError):
+    return COMPASS[round(deg / 22.5) % 16]
+
+
+def relative_humidity_pct(temp_f: Optional[float], dew_f: Optional[float]) -> Optional[int]:
+    if temp_f is None or dew_f is None:
         return None
-
-
-def extract_direction(text: str) -> Optional[str]:
-    """Extract a compass wind direction if present."""
-    match = re.search(
-        r"wind\s*(?:dir(?:ection)?|from)?[:\s-]*\b(N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)\b",
-        text,
-        flags=re.IGNORECASE,
-    )
-    return match.group(1).upper() if match else None
-
-
-def parse_usu_air_page(html: str) -> dict[str, Any]:
-    """
-    Parse common weather metrics from https://qanr.usu.edu/weather/.
-
-    Because university weather pages occasionally tweak markup, this parser
-    uses label-based regex matching against flattened visible text so it stays
-    resilient across minor HTML layout changes.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-
-    air_temp = (
-        extract_number(r"(?:air\s*temp(?:erature)?|temperature|current\s*temp)[:\s]*(-?\d+(?:\.\d+)?)\s*°?\s*F", text)
-        or extract_number(r"(-?\d+(?:\.\d+)?)\s*°\s*F", text)
-    )
-    humidity = extract_number(
-        r"(?:relative\s*humidity|humidity|rh)[:\s]*(\d+(?:\.\d+)?)\s*%", text
-    )
-    wind_speed = extract_number(
-        r"(?:wind\s*speed|wind)[:\s]*(\d+(?:\.\d+)?)\s*(?:mph|mi/h)", text
-    )
-    wind_gust = extract_number(
-        r"(?:wind\s*gust|gusts?)[:\s]*(\d+(?:\.\d+)?)\s*(?:mph|mi/h)", text
-    )
-    dew_point = extract_number(
-        r"(?:dew\s*point)[:\s]*(-?\d+(?:\.\d+)?)\s*°?\s*F", text
-    )
-    wind_dir = extract_direction(text)
-
-    return {
-        "air_temp_f": air_temp,
-        "relative_humidity_pct": round(humidity) if humidity is not None else None,
-        "wind_speed_mph": wind_speed,
-        "wind_gust_mph": wind_gust,
-        "wind_direction": wind_dir,
-        "dew_point_f": dew_point,
-    }
-
-
-def parse_surface_temp_page(html: str) -> Optional[float]:
-    """Parse surface / road / soil-surface temperature from the configured URL."""
-    soup = BeautifulSoup(html, "html.parser")
-    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-
-    return (
-        extract_number(r"(?:surface\s*temp(?:erature)?|road\s*temp(?:erature)?|pavement\s*temp)[:\s]*(-?\d+(?:\.\d+)?)\s*°?\s*F", text)
-        or extract_number(r"(?:surface|road|pavement)\D{0,25}(-?\d+(?:\.\d+)?)\s*°?\s*F", text)
-        or extract_number(r"(-?\d+(?:\.\d+)?)\s*°\s*F", text)
-    )
+    t_c = (temp_f - 32.0) * 5.0 / 9.0
+    d_c = (dew_f - 32.0) * 5.0 / 9.0
+    a, b = 17.625, 243.04
+    rh = 100.0 * math.exp((a * d_c) / (b + d_c) - (a * t_c) / (b + t_c))
+    return max(0, min(100, round(rh)))
 
 
 def load_existing(path: Path) -> dict[str, Any]:
@@ -130,10 +82,8 @@ def main() -> None:
 
     payload: dict[str, Any] = {
         "station": "USU Environmental Observatory (QANR) — Logan, UT",
-        "source_url": USU_AIR_URL,
-        "surface_source_url": None
-        if USU_SURFACE_URL.startswith("[INSERT_")
-        else USU_SURFACE_URL,
+        "source_url": "https://qanr.usu.edu/weather/",
+        "surface_source_url": "https://qanr.usu.edu/weather/graphical-data/surface-temperature",
         "last_updated": now_iso,
         "air_temp_f": existing.get("air_temp_f"),
         "surface_temp_f": existing.get("surface_temp_f"),
@@ -144,53 +94,67 @@ def main() -> None:
         "dew_point_f": existing.get("dew_point_f"),
         "is_placeholder": False,
         "notes": "",
-        "history": existing.get("history", []) if isinstance(existing.get("history"), list) else [],
     }
 
     notes: list[str] = []
+    updated_live = False
 
-    # 1. Fetch USU air weather page
     try:
-        air_html = fetch_html(USU_AIR_URL)
-        parsed = parse_usu_air_page(air_html)
-        for key, value in parsed.items():
-            if value is not None:
-                payload[key] = value
-        if parsed["air_temp_f"] is None:
-            notes.append("Could not parse air temp from USU page; retained previous value.")
+        air_chart = fetch_chart(61)
+        ts_ms, air_temp = latest_point(air_chart, "campus")
+        if air_temp is not None:
+            payload["air_temp_f"] = round(air_temp, 1)
+            updated_live = True
+            if ts_ms:
+                payload["last_updated"] = datetime.fromtimestamp(
+                    ts_ms / 1000, tz=timezone.utc
+                ).astimezone().isoformat(timespec="seconds")
     except Exception as exc:
-        notes.append(f"Air temp fetch failed: {exc}")
+        notes.append(f"Air chart fetch failed: {exc}")
 
-    # 2. Fetch optional surface/road temp page
-    if USU_SURFACE_URL and not USU_SURFACE_URL.startswith("[INSERT_"):
-        try:
-            surf_html = fetch_html(USU_SURFACE_URL)
-            surface_temp = parse_surface_temp_page(surf_html)
-            if surface_temp is not None:
-                payload["surface_temp_f"] = surface_temp
-            else:
-                notes.append("Could not parse surface temp from configured URL; retained previous value.")
-        except Exception as exc:
-            notes.append(f"Surface temp fetch failed: {exc}")
-    else:
-        notes.append("USU_SURFACE_TEMP_URL not configured yet; set it in scripts/fetch_usu.py or repository secrets.")
+    try:
+        surf_chart = fetch_chart(121)
+        _, ir_west = latest_point(surf_chart, "ir west")
+        _, ir_east = latest_point(surf_chart, "ir east")
+        _, wind_speed = latest_point(surf_chart, "wind speed")
+        surf_vals = [v for v in (ir_west, ir_east) if v is not None]
+        if surf_vals:
+            payload["surface_temp_f"] = round(sum(surf_vals) / len(surf_vals), 1)
+            updated_live = True
+        if wind_speed is not None:
+            payload["wind_speed_mph"] = round(wind_speed, 1)
+    except Exception as exc:
+        notes.append(f"Surface chart fetch failed: {exc}")
 
-    # Append latest point to rolling history (max 96 entries ~ 24h at 15m interval)
-    if payload["air_temp_f"] is not None or payload["surface_temp_f"] is not None:
-        payload["history"].append(
-            {
-                "t": now_iso,
-                "air_temp_f": payload["air_temp_f"],
-                "surface_temp_f": payload["surface_temp_f"],
-            }
-        )
-        payload["history"] = payload["history"][-96:]
+    try:
+        dp_chart = fetch_chart(49)
+        _, temp_val = latest_point(dp_chart, "temperature")
+        _, dew_val = latest_point(dp_chart, "dewpoint")
+        if dew_val is not None:
+            payload["dew_point_f"] = round(dew_val, 1)
+        rh = relative_humidity_pct(payload["air_temp_f"] or temp_val, dew_val)
+        if rh is not None:
+            payload["relative_humidity_pct"] = rh
+    except Exception as exc:
+        notes.append(f"Dewpoint chart fetch failed: {exc}")
 
-    payload["notes"] = " ".join(notes) if notes else "Live data fetched successfully."
+    try:
+        wd_chart = fetch_chart(136)
+        _, wind_deg = latest_point(wd_chart, "campus")
+        if wind_deg is not None:
+            payload["wind_direction"] = deg_to_compass(wind_deg)
+    except Exception as exc:
+        notes.append(f"Wind direction chart fetch failed: {exc}")
+
+    payload["notes"] = (
+        "Live data fetched from USU Highcharts API."
+        if updated_live and not notes
+        else " ".join(notes) or "Retained previous values."
+    )
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"Updated {OUTPUT_PATH} at {now_iso}")
+    print(f"Updated {OUTPUT_PATH} at {payload['last_updated']}")
 
 
 if __name__ == "__main__":

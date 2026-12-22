@@ -481,6 +481,17 @@ button {
     height: auto;
 }
 
+.usu-hc-container {
+    width: 100%;
+    height: 300px;
+}
+
+@media (min-width: 700px) {
+    .usu-hc-container {
+        height: 340px;
+    }
+}
+
 .chart-footnote {
     margin-top: 0.55rem;
     font-size: 0.74rem;
